@@ -168,6 +168,75 @@ document.querySelector('#cancelVehicle').onclick = ()=>vehicleDialog.close();
   document.querySelector('#'+id).addEventListener(id==='searchInput'?'input':'change',renderInventory);
 });
 
+// ==========================================
+// NUEVA FUNCIONALIDAD: IMPORTAR EXCEL
+// ==========================================
+const importBtn = document.querySelector('#importExcelBtn');
+const fileInput = document.querySelector('#excelFileInput');
+
+if (importBtn && fileInput) {
+  importBtn.addEventListener('click', () => {
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        // Validar que la librería XLSX esté cargada
+        if (typeof XLSX === 'undefined') {
+          alert('Error: La librería SheetJS no se ha cargado correctamente. Revisa tu conexión a internet o la etiqueta script en el HTML.');
+          return;
+        }
+
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const importedData = XLSX.utils.sheet_to_json(firstSheet);
+
+        if (importedData.length === 0) {
+          alert('El archivo Excel está vacío o no tiene el formato correcto.');
+          return;
+        }
+
+        const newVehicles = importedData.map(item => ({
+          id: crypto.randomUUID(),
+          brand: String(item.Marca || item.brand || 'Sin Marca').trim(),
+          model: String(item.Modelo || item.model || 'Sin Modelo').trim(),
+          year: Number(item.Año || item.Anio || item.year || 2025),
+          km: Number(item.Kilometraje || item.KM || item.km || 0),
+          price: Number(item.Precio || item.price || 0),
+          status: String(item.Estado || item.status || 'Disponible').trim(),
+          location: String(item.Ubicación || item.Ubicacion || item.location || 'Piso').trim(),
+          advisor: String(item.Asesor || item.advisor || '').trim(),
+          vin: String(item.VIN || item.vin || '').trim()
+        }));
+
+        // Reemplazamos la variable global
+          vehicles = newVehicles;
+
+          // Forzamos la limpieza y guardado inmediato en el localStorage
+          localStorage.setItem(storeKeys.vehicles, JSON.stringify(vehicles));
+
+          // Actualizamos toda la interfaz
+        renderAll();
+        fileInput.value = '';
+        
+        alert(`¡Se han importado ${newVehicles.length} vehículos exitosamente!`);
+      } catch (error) {
+        console.error(error);
+        alert('Hubo un error al procesar el archivo Excel.');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+} else {
+  console.error("No se encontró el botón de importar o el input de archivo en el DOM.");
+}
+
 const simpleDialog = document.querySelector('#simpleDialog');
 function openSimple(type){
   document.querySelector('#simpleType').value = type;
